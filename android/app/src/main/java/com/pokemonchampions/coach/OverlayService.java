@@ -6,11 +6,13 @@ import android.graphics.PixelFormat;
 import android.os.IBinder;
 import android.view.Gravity;
 import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public class OverlayService extends Service {
     private WindowManager windowManager;
-    private TextView coachWindow;
+    private LinearLayout coachWindow;
 
     @Override
     public void onCreate() {
@@ -18,20 +20,34 @@ public class OverlayService extends Service {
 
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
 
-        coachWindow = new TextView(this);
-        coachWindow.setText("⚡ Pokémon AI Coach\n배틀 분석 대기 중...");
-        coachWindow.setTextSize(14);
-        coachWindow.setTextColor(0xFFFFFFFF);
-        coachWindow.setBackgroundColor(0xDD202A44);
-        coachWindow.setPadding(24, 20, 24, 20);
+        coachWindow = new LinearLayout(this);
+        coachWindow.setOrientation(LinearLayout.HORIZONTAL);
+        coachWindow.setGravity(Gravity.CENTER_VERTICAL);
+        coachWindow.setPadding(18, 10, 8, 10);
+        coachWindow.setBackgroundColor(0xEE202A44);
 
-        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-                PixelFormat.TRANSLUCENT
-        );
+        TextView title = new TextView(this);
+        title.setText("⚡ Pokémon AI Coach");
+        title.setTextSize(14);
+        title.setTextColor(0xFFFFFFFF);
+        coachWindow.addView(title);
+
+        Button close = new Button(this);
+        close.setText("✕");
+        close.setTextSize(14);
+        close.setAllCaps(false);
+        close.setOnClickListener(v -> stopSelf());
+
+        coachWindow.addView(close);
+
+        WindowManager.LayoutParams params =
+                new WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        PixelFormat.TRANSLUCENT
+                );
 
         params.gravity = Gravity.TOP | Gravity.END;
         params.x = 20;
@@ -42,7 +58,10 @@ public class OverlayService extends Service {
 
     @Override
     public void onDestroy() {
-        if (coachWindow != null) windowManager.removeView(coachWindow);
+        if (coachWindow != null && coachWindow.isAttachedToWindow()) {
+            windowManager.removeView(coachWindow);
+        }
+        coachWindow = null;
         super.onDestroy();
     }
 
