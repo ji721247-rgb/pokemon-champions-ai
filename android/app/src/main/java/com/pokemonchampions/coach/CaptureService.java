@@ -84,7 +84,7 @@ public class CaptureService extends Service {
         }
 
         DisplayMetrics metrics = new DisplayMetrics();
-        getDisplay().getRealMetrics(metrics);
+        ((android.view.WindowManager) getSystemService(WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(metrics);
 
         int width = metrics.widthPixels;
         int height = metrics.heightPixels;
