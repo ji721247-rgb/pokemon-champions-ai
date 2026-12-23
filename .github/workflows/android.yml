@@ -41,10 +41,20 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
+      - name: Read app version
+        id: app_version
+        run: |
+          VERSION_CODE=$(grep -oP 'versionCode \K[0-9]+' android/app/build.gradle)
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ github.run_number }}
-          name: Pokémon AI Coach Build ${{ github.run_number }}
+          tag_name: v${{ steps.app_version.outputs.version_code }}
+          name: Pokémon AI Coach v${{ steps.app_version.outputs.version_code }}
           files: android/app/build/outputs/apk/release/app-release.apk
           make_latest: true
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/pokemon-coach-release.jks"
