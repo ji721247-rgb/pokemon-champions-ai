@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>포챔스 AI 코치</title>
+<style>
+body{margin:0;padding:22px;max-width:720px;margin:auto;background:#101522;color:#eef3ff;font:16px system-ui,sans-serif}
+.card{background:#1a2436;border:1px solid #30415f;border-radius:16px;padding:18px;margin:14px 0}
+#status{display:inline-block;padding:7px 12px;border-radius:20px;background:#293b59}
+#answer{white-space:pre-wrap;line-height:1.65}.muted{color:#aebbd1}
+</style></head><body>
+<h2>⚡ 포챔스 AI 코치</h2><span id="status">연결 대기</span>
+<div class="card"><h3>실시간 분석 결과</h3><div id="answer" class="muted">Android 캡처 앱이 연결되면 분석 결과가 표시됩니다.</div></div>
+<p class="muted">이 웹페이지는 결과 확인용입니다. 다른 앱 화면 캡처는 Android 보조 앱이 담당해야 합니다.</p>
+<script>
+const statusEl=document.querySelector("#status"), answer=document.querySelector("#answer");
+if(location.protocol==="https:" || location.protocol==="http:"){
+ const ws=new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/capture`);
+ ws.onopen=()=>statusEl.textContent="서버 연결됨";
+ ws.onclose=()=>statusEl.textContent="연결 끊김";
+ ws.onerror=()=>statusEl.textContent="연결 오류";
+ ws.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.type==="advice"||m.type==="error")answer.textContent=m.text;else if(m.type==="status")statusEl.textContent=m.text}catch{}};
+}
+</script></body></html>
