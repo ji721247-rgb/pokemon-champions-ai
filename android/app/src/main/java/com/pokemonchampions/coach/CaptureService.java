@@ -8,14 +8,14 @@ import android.media.*;
 import android.media.projection.*;
 import android.os.*;
 import android.util.DisplayMetrics;
+import android.view.WindowManager;
 
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.*;
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions;
 
 import java.nio.ByteBuffer;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.LinkedHashSet;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class CaptureService extends Service {
@@ -26,7 +26,6 @@ public class CaptureService extends Service {
     private VirtualDisplay virtualDisplay;
     private ImageReader imageReader;
     private TextRecognizer recognizer;
-    private ExecutorService executor;
     private final AtomicBoolean processing = new AtomicBoolean(false);
     private long lastProcessed = 0;
 
@@ -34,9 +33,8 @@ public class CaptureService extends Service {
     public void onCreate() {
         super.onCreate();
 
-        executor = Executors.newSingleThreadExecutor();
         recognizer = TextRecognition.getClient(
-                TextRecognizerOptions.DEFAULT_OPTIONS
+                new KoreanTextRecognizerOptions.Builder().build()
         );
 
         NotificationChannel channel = new NotificationChannel(
@@ -84,7 +82,9 @@ public class CaptureService extends Service {
         }
 
         DisplayMetrics metrics = new DisplayMetrics();
-        ((android.view.WindowManager) getSystemService(WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(metrics);
+        WindowManager wm =
+                (WindowManager) getSystemService(WINDOW_SERVICE);
+        wm.getDefaultDisplay().getRealMetrics(metrics);
 
         int width = metrics.widthPixels;
         int height = metrics.heightPixels;
@@ -96,7 +96,6 @@ public class CaptureService extends Service {
 
         imageReader.setOnImageAvailableListener(reader -> {
             Image image = reader.acquireLatestImage();
-
             if (image == null) return;
 
             long now = System.currentTimeMillis();
@@ -108,7 +107,6 @@ public class CaptureService extends Service {
             }
 
             lastProcessed = now;
-
             Bitmap bitmap = imageToBitmap(image);
             image.close();
 
@@ -121,18 +119,21 @@ public class CaptureService extends Service {
 
             recognizer.process(input)
                     .addOnSuccessListener(result -> {
-                        String text = result.getText();
+                        String text = cleanText(result.getText());
 
                         Intent broadcast = new Intent(ACTION_OCR);
                         broadcast.setPackage(getPackageName());
-                        broadcast.putExtra("text", text);
+                        broadcast.putExtra("text",
+                                text.isEmpty()
+                                ? "화면에서 읽을 수 있는 글자가 없습니다."
+                                : text);
                         sendBroadcast(broadcast);
                     })
                     .addOnFailureListener(error -> {
                         Intent broadcast = new Intent(ACTION_OCR);
                         broadcast.setPackage(getPackageName());
                         broadcast.putExtra(
-                                "text", "화면 글자 인식에 실패했습니다."
+                                "text", "한글 OCR 인식에 실패했습니다."
                         );
                         sendBroadcast(broadcast);
                     })
@@ -140,7 +141,6 @@ public class CaptureService extends Service {
                         bitmap.recycle();
                         processing.set(false);
                     });
-
         }, null);
 
         projection.registerCallback(
@@ -165,6 +165,29 @@ public class CaptureService extends Service {
         );
 
         return START_NOT_STICKY;
+    }
+
+    private String cleanText(String source) {
+        if (source == null || source.trim().isEmpty()) return "";
+
+        String normalized = source
+                .replace('\u00A0', ' ')
+                .replaceAll("[^\\p{L}\\p{N}\\s.,:!?()%+\\-/·]", " ")
+                .replaceAll("[ \\t]+", " ");
+
+        LinkedHashSet<String> lines = new LinkedHashSet<>();
+
+        for (String line : normalized.split("\\n")) {
+            String value = line.trim();
+
+            if (value.isEmpty()) continue;
+            if (value.equalsIgnoreCase("Pokémon AI Coach")) continue;
+            if (value.equals("인식 결과:")) continue;
+
+            lines.add(value);
+        }
+
+        return String.join("\n", lines);
     }
 
     private Bitmap imageToBitmap(Image image) {
@@ -200,7 +223,6 @@ public class CaptureService extends Service {
         if (imageReader != null) imageReader.close();
         if (projection != null) projection.stop();
         if (recognizer != null) recognizer.close();
-        if (executor != null) executor.shutdown();
 
         super.onDestroy();
     }

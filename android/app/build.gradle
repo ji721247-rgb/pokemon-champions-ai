@@ -10,8 +10,8 @@ android {
         applicationId 'com.pokemonchampions.coach'
         minSdk 23
         targetSdk 35
-        versionCode 4
-        versionName '1.3'
+        versionCode 5
+        versionName '1.4'
     }
 
     signingConfigs {
@@ -31,5 +31,5 @@ android {
 }
 
 dependencies {
-    implementation 'com.google.mlkit:text-recognition:16.0.1'
+    implementation 'com.google.mlkit:text-recognition-korean:16.0.1'
 }
