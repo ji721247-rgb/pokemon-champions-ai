@@ -15,6 +15,7 @@ import com.google.mlkit.vision.text.*;
 import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions;
 
 import okhttp3.*;
+import okio.ByteString;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
