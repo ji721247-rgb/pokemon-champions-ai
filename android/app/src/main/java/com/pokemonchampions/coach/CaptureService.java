@@ -31,7 +31,7 @@ public class CaptureService extends Service {
 
     // 클라우드 서버 배포 후 이 주소만 실제 주소로 바꾸세요.
     private static final String SERVER_URL =
-            "wss://YOUR-SERVER-DOMAIN/capture";
+            "wss://pokemon-champions-ai.onrender.com/capture";
 
     private MediaProjection projection;
     private VirtualDisplay virtualDisplay;
