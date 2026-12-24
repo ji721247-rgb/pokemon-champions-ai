@@ -12,22 +12,27 @@ import android.view.Gravity;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 public class OverlayService extends Service {
     private WindowManager windowManager;
     private LinearLayout coachWindow;
     private TextView ocrResult;
+    private TextView aiResult;
     private boolean receiverRegistered = false;
 
-    private final BroadcastReceiver ocrReceiver = new BroadcastReceiver() {
+    private final BroadcastReceiver resultReceiver =
+            new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
             String text = intent.getStringExtra("text");
-            if (text == null || text.trim().isEmpty()) {
-                ocrResult.setText("화면에서 글자를 찾지 못했습니다.");
-            } else {
-                ocrResult.setText("인식 결과:\n" + text);
+            if (text == null) return;
+
+            if (CaptureService.ACTION_OCR.equals(intent.getAction())) {
+                ocrResult.setText("화면 인식 결과:\n" + text);
+            } else if (CaptureService.ACTION_ADVICE.equals(intent.getAction())) {
+                aiResult.setText("⚡ AI 배틀 코치:\n" + text);
             }
         }
     };
@@ -36,7 +41,8 @@ public class OverlayService extends Service {
     public void onCreate() {
         super.onCreate();
 
-        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        windowManager = (WindowManager)
+                getSystemService(WINDOW_SERVICE);
 
         coachWindow = new LinearLayout(this);
         coachWindow.setOrientation(LinearLayout.VERTICAL);
@@ -62,22 +68,45 @@ public class OverlayService extends Service {
 
         coachWindow.addView(header);
 
-        ocrResult = new TextView(this);
-        ocrResult.setText("OCR 결과 대기 중...");
-        ocrResult.setTextSize(13);
-        ocrResult.setTextColor(0xFFFFFFFF);
-        ocrResult.setMaxWidth(700);
-        coachWindow.addView(ocrResult);
+        ScrollView scroll = new ScrollView(this);
 
-        IntentFilter filter = new IntentFilter(CaptureService.ACTION_OCR);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+
+        aiResult = new TextView(this);
+        aiResult.setText("AI 서버 분석 대기 중...");
+        aiResult.setTextSize(14);
+        aiResult.setTextColor(0xFFFFFF88);
+        aiResult.setPadding(0, 10, 0, 14);
+        content.addView(aiResult);
+
+        ocrResult = new TextView(this);
+        ocrResult.setText("화면 인식 결과 대기 중...");
+        ocrResult.setTextSize(12);
+        ocrResult.setTextColor(0xFFFFFFFF);
+        content.addView(ocrResult);
+
+        scroll.addView(content);
+        coachWindow.addView(scroll);
+
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(CaptureService.ACTION_OCR);
+        filter.addAction(CaptureService.ACTION_ADVICE);
+
         if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(ocrReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            registerReceiver(
+                    resultReceiver,
+                    filter,
+                    Context.RECEIVER_NOT_EXPORTED
+            );
         } else {
-            registerReceiver(ocrReceiver, filter);
+            registerReceiver(resultReceiver, filter);
         }
+
         receiverRegistered = true;
 
-        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+        WindowManager.LayoutParams params =
+                new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -95,11 +124,12 @@ public class OverlayService extends Service {
     @Override
     public void onDestroy() {
         if (receiverRegistered) {
-            unregisterReceiver(ocrReceiver);
+            unregisterReceiver(resultReceiver);
             receiverRegistered = false;
         }
 
-        if (coachWindow != null && coachWindow.isAttachedToWindow()) {
+        if (coachWindow != null &&
+                coachWindow.isAttachedToWindow()) {
             windowManager.removeView(coachWindow);
         }
 
